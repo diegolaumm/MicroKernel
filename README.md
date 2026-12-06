@@ -1,6 +1,90 @@
 # Project MicroKernel
 
-**A Performance-Oriented Android Compatibility Runtime for Windows**
+**A lightweight, performance-oriented Android compatibility runtime for Windows x86-64 — running unmodified ARM32/ARM64 Android games directly on Windows without a full Android VM.**
+
+![Platform](https://img.shields.io/badge/Platform-Windows%20x86--64-0078D4?style=flat-square)
+![Target ABI](https://img.shields.io/badge/Guest%20ABI-ARM64%20%7C%20ARM32-2563EB?style=flat-square)
+![Graphics](https://img.shields.io/badge/Graphics-ANGLE%20Direct3D%2011-0D9488?style=flat-square)
+![Frozen Baseline](https://img.shields.io/badge/Frozen%20Baseline-Stable%20V9%20(126%20Patches)-16A34A?style=flat-square)
+![Status](https://img.shields.io/badge/Status-Active%20R%26D%20(0.0.1--dev)-D97706?style=flat-square)
+
+---
+
+## Highlights at a Glance
+
+| Metric / Milestone | Verified Result | Scope & Conditions |
+| :--- | :--- | :--- |
+| **Steady-State Displayed FPS** | **`58.61 FPS`** | **Stable V8**, 300 s *Shattered Pixel Dungeon 4.0.2* (`1280×720`, ANGLE D3D11, `AUDIO=1`, Post-15s Game SwapChain via `PresentMonAPI2`) |
+| **Warm Startup Latency** | **`~2.5–3.2 s`** *(Estimated)* | **Stable V8**, APK cache hit to first game frame (vs. `~5.5–6.9 s` est. cold start; `116.7 ms` first window, `708.4 ms` first DXGI present) |
+| **Dual-Engine Validation** | **LibGDX + Unity ARM64 IL2CPP** | Verified on *Shattered Pixel Dungeon 4.0.2* (LibGDX) & *Daggerfall Unity 1.1.1.2* (Unity `2022.3.30f1` IL2CPP, GLES 3.0) on Intel UHD Graphics |
+| **Reproducible Baselines** | **9 Frozen Baselines (V1–V9)** | Immutable patch manifests + per-file SHA-256 inventories (`126` patches in Stable V9; `127`-patch V10 TLS candidate not yet frozen) |
+
+> **Hardware Target**: Mainstream Windows 11 laptops without discrete GPUs — all benchmarks measured on an **Intel Core i3-1315U**, **7.65 GiB RAM**, and **Intel UHD Graphics**.
+
+### Quick Navigation
+
+- [Technical Architecture](docs/ARCHITECTURE.md) — Subsystems, Dynarmic JIT, restricted memory mapping, transactional ELF loader, ANGLE D3D11, and TLS bridge
+- [Verified Benchmarks & Methodology](benchmarks/RESULTS.md) — `PresentMonAPI2` ETW telemetry, startup breakdown, hardware specs, and non-claims
+- [Development Roadmap](ROADMAP.md) — Phase-gated progression, V1–V9 frozen baseline history, and upcoming optimization targets
+- [Engineering Workflow](docs/DEVELOPMENT_WORKFLOW.md) — Human-led, multi-agent governance and anti-hallucination evidence rules
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md) — Upstream attributions and license compliance (MPL-2.0, 0BSD, BSD-3-Clause, Unicode-3.0, Apache-2.0)
+- [Screenshots & Capture Guide](screenshots/README.md) — Benchmark charts and instructions for live desktop captures
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    APK["Unmodified Android APK\n(ARM64 / ARM32 ELF + DEX)"] --> Staging["Case-Sensitive Staging\n& .res-cache"]
+    Staging --> Loader["Transactional Split\nNative ELF Loader"]
+    Staging --> DVM["Dalvik VM & Isolated\nSplit JNI Bridge"]
+    Loader --> JIT["Dynarmic 6.7.0\nARM64/ARM32 -> x86-64"]
+    DVM <--> JIT
+    DVM --> Framework["Android Framework, ICU4C,\nlibxml2, Regex & TLS Bridge"]
+    JIT --> VMem["Explicit Windows Commit\n& Guarded Mapping"]
+    JIT --> ANGLE["ANGLE (EGL / GLES 2–3\n-> Direct3D 11) + GLFW"]
+    Framework --> Audio["WASAPI / WinMM Audio\n+ MediaFoundation / Vorbis"]
+    VMem --> WinHost["Windows 11 x86-64 Host\n(Intel Core i3 + UHD Graphics)"]
+    ANGLE --> WinHost
+    Audio --> WinHost
+```
+
+---
+
+## Runtime Demonstration & Verified Telemetry
+
+### Live Windows 11 Desktop Execution (Cross-Engine)
+
+Unmodified Android APKs executing directly on Windows 11 x86-64 (Intel Core i3-1315U + Intel UHD Graphics) via ANGLE Direct3D 11—no full Android VM:
+
+| *Shattered Pixel Dungeon 4.0.2* (LibGDX) | *Daggerfall Unity 1.1.1.2* (Unity ARM64 IL2CPP) |
+| :---: | :---: |
+| ![Shattered Pixel Dungeon on Windows 11 via ANGLE D3D11](screenshots/shatteredpd-windows-d3d11.png) | ![Daggerfall Unity ARM64 IL2CPP on Windows 11 via ANGLE D3D11](screenshots/daggerfall-unity-arm64-3d.png) |
+| *GLES 2.0 + CJK FreeType font rendering on Windows 11* | *ARM64 IL2CPP + GLES 3.0 3D scene rendering on Intel UHD Graphics* |
+
+### Verified Performance Telemetry (Stable V8)
+
+All charts below are generated directly from raw `PresentMonAPI2` ETW and Win32 `1 Hz` telemetry logs collected on **Stable V8** (*Shattered Pixel Dungeon 4.0.2*, `1280×720`, ANGLE Direct3D 11, `AUDIO=1`). Internal emulator present counters are never reported as displayed FPS.
+
+| Displayed FPS (120s & 300s Runs) | Cold vs. Warm Startup Breakdown |
+| :---: | :---: |
+| ![Displayed FPS Benchmark](screenshots/fps-benchmark.png) | ![Cold vs Warm Startup](screenshots/startup-cold-vs-warm.png) |
+
+![Memory Usage Over Time](screenshots/memory-usage-over-time.png)
+
+---
+
+## Engineering Challenges Where Grok Can Help
+
+> **Transparency Note**: Grok has **not** participated in Project MicroKernel's development to date. The items below describe the active engineering problems we plan to tackle with Grok if selected for the **Grok for Builders** program.
+
+- **Solving Long-Run Memory Growth**: Investigating why Private Bytes grow at `+156.03 MiB/min` in minutes 4–5 of the 300-second run and designing safe `DirectByteBuffer` / tracing reclamation without regressing memory safety.
+- **Reducing Interpreter GIL Contention**: Profiling and mitigating `55.5–386.0 ms` Dalvik interpreter lock waits between guest JNI threads.
+- **Framework & Spec-Compliant Compatibility**: Redesigning `AsyncTask` (deferred after Patch `0135` R2 rejection), cooperative `Looper.loop()` scheduling, Java SQLite transaction verification, and a spec-compliant Managed RSA Keystore for commercial titles.
+- **Persistent Translation / Warmup Caching**: Evaluating hash-verified pre-JIT warmup strategies to cut cold-start compilation overhead.
+
+---
 
 > **Repository Role**: Public Technical Showcase & Engineering Documentation  
 > **Current Frozen Baseline**: Cross-Engine Stable V9 (126-Patch Reproducible Manifest, frozen December 2026)  
@@ -109,8 +193,8 @@ Tested with **Shattered Pixel Dungeon 4.0.2** at `1280x720`, ANGLE Direct3D 11, 
 | **Clean Shutdown & Fatal Errors** | `Exit 0` / `0` fatal | `Exit 0` / `0` fatal | Clean `WM_CLOSE` exit (`427.88 ms` on 300 s run) |
 
 ### Automated Startup & Resource Profile (Stable V8 — `ShatteredPD`, `1280x720`, D3D11)
-- **Cold Start → First Game Frame**: `~5.5–6.9 s` (first visible window avg `137.27 ms`, first DXGI Present avg `865.60 ms`).
-- **Warm Start (APK Cache Hit) → First Game Frame**: `~2.5–3.2 s` (first visible window avg `116.69 ms`, first DXGI Present avg `708.40 ms`).
+- **Cold Start → First Game Frame (Estimated)**: `~5.5–6.9 s` (measured first visible window avg `137.27 ms`, first DXGI Present avg `865.60 ms`).
+- **Warm Start (APK Cache Hit) → First Game Frame (Estimated)**: `~2.5–3.2 s` (measured first visible window avg `116.69 ms`, first DXGI Present avg `708.40 ms`).
 - **Normalized Process CPU**: `15.2%–17.4%` avg (`20.98%` peak across 8 logical processors).
 - **Clean Shutdown**: `10/10` automated runs exited cleanly via `WM_CLOSE` in `136–284 ms` (`exit_code = 0`, `fatal_count = 0`).
 

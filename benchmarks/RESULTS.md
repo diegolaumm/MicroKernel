@@ -83,7 +83,7 @@ Multi-run automated benchmarks (`ShatteredPD 4.0.2`, `1280 x 720`, ANGLE D3D11, 
 | **Transactional Split Native ELF & JNI Loader Suite** | Stable V6+ | Host C + ARM64 Guest suites PASS (`15/15` secure native, `9/9` transactional, `5/5` nested commit/JNI isolation, `8/8` ZIP negative) |
 | **PackageManager API 33 Typed Flags & Metadata** | Stable V9 | Controlled before/after DEX suite PASS (`PM_TYPED_FLAGS_PASS`, `0` unimplemented warnings; Framework `13/13`, DirectByteBuffer `1/1`) |
 | **Windows TLS Trust Bridge (Patch 0134 R2)** | V10 Dev Candidate (127 patches) | `10/10` host TLS tests, `5/5` R2 fail-closed fault-injection tests, and end-to-end guest TLS tests PASS (`41` valid system roots loaded) |
-| **Soul Knight 8.7.0 (Commercial ARM64 Target)** | V9 Baseline (117-patch probe) | **Partial (Not Playable)**: Passes CP1–CP3 (staging, DEX, Application/Privacy Activity, ELF/`JNI_OnLoad`); stops at CP4 (`KeyPairGenerator.initialize` AndroidKeyStore RSA). Unity/IL2CPP/first frame **not reached**. |
+| **Soul Knight 8.7.0 (Commercial ARM64 Target)** | V9 Pre-Freeze Probe (117-patch manifest) | **Partial (Not Playable)**: Passes CP1–CP3 (staging, DEX, Application/Privacy Activity, ELF/`JNI_OnLoad`); stops at CP4 (`KeyPairGenerator.initialize` AndroidKeyStore RSA). Unity/IL2CPP/first frame **not reached**. (Note: Final frozen Stable V9 contains 126 patches.) |
 
 ---
 
